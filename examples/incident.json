@@ -1,0 +1,9 @@
+{
+  "incident": {"id":"demo-1","service":"checkout","started_at":"2026-12-10T12:00:00Z","symptoms":"database connection pool timeout"},
+  "evidence":[
+    {"id":"log-1","source":"log","service":"checkout","observed_at":"2026-12-10T12:01:00Z","content":"database connection pool timeout waiting for connection","locator":"fixture:log-1"},
+    {"id":"git-1","source":"github","service":"checkout","observed_at":"2026-12-10T11:45:00Z","content":"change database connection pool configuration","locator":"fixture:git-1"},
+    {"id":"metric-1","source":"metric","service":"checkout","observed_at":"2026-12-10T12:02:00Z","content":"database connections peak 98 of 100","locator":"fixture:metric-1"}
+  ],
+  "relevant_ids":["log-1","git-1","metric-1"]
+}
