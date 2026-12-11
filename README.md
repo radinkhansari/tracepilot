@@ -15,3 +15,9 @@ The bundled synthetic fixture demonstrates evidence correlation and retrieval
 precision/recall. It does not establish real-world root-cause accuracy.
 No API keys, model downloads or paid services are needed. Current triage is
 deterministic; local LLM reasoning and live telemetry remain future work.
+
+## Local REST API
+Install the free dependencies with `python -m pip install -e '.[api]'`.
+Start `uvicorn tracepilot.api:app --host 127.0.0.1 --port 8000`.
+Open http://127.0.0.1:8000/docs to submit an incident and inspect evidence.
+The service is intended for local development, not public deployment.
