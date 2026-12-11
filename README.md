@@ -21,3 +21,18 @@ Install the free dependencies with `python -m pip install -e '.[api]'`.
 Start `uvicorn tracepilot.api:app --host 127.0.0.1 --port 8000`.
 Open http://127.0.0.1:8000/docs to submit an incident and inspect evidence.
 The service is intended for local development, not public deployment.
+
+## Optional local neural retrieval
+Install `python -m pip install -e '.[ml]'` and provision compatible
+SentenceTransformer and optionally CrossEncoder model directories on your
+own machine (for example BGE embedding and reranker models). No hosted
+inference is used. Models are loaded on CPU from local files only.
+```python
+from tracepilot.models import LocalModels
+from tracepilot.investigation import investigate
+models = LocalModels("/path/to/embedding", "/path/to/reranker")
+# incident and evidence are domain objects.
+report = investigate(incident, evidence, embed=models.embed, rerank=models.rerank)
+```
+The default API and CLI remain lexical and require no weights.
+The neural integration is covered by mocked tests, not a measured model benchmark.
