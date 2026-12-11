@@ -8,3 +8,5 @@ __pycache__/
 .coverage
 dist/
 *.egg-info/
+
+tracepilot.db*

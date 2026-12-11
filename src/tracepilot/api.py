@@ -1,5 +1,8 @@
 """Local HTTP interface; no external model or network required."""
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
+from tracepilot.store import ReportStore
+import os
 from pydantic import BaseModel, Field, AwareDatetime
 from dataclasses import asdict
 from tracepilot.domain import Incident, Evidence, Source
@@ -25,18 +28,29 @@ class InvestigationInput(BaseModel):
     incident: IncidentInput
     evidence: list[EvidenceInput] = Field(max_length=500)
     
+def get_store():
+    return ReportStore(os.getenv("TRACEPILOT_DB", "tracepilot.db"))
+
 @app.get("/health")
 def health():
     return {"status":"ok"}
 
 @app.post("/investigations")
-def investigation(body: InvestigationInput):
-    from fastapi import HTTPException
+def investigation(body: InvestigationInput, store: ReportStore = Depends(get_store)):
     try:
         incident = Incident(**body.incident.model_dump())
         evidence = tuple(Evidence(**e.model_dump()) for e in body.evidence)
         if len({e.id for e in evidence}) != len(evidence):
             raise ValueError("Duplicate evidence IDs")
-        return asdict(investigate(incident,evidence))
+        report = jsonable_encoder(asdict(investigate(incident,evidence)))
+        report["report_id"] = store.save(report)
+        return report
     except ValueError as exc:
         raise HTTPException(422,detail=str(exc)) from exc
+
+@app.get("/investigations/{report_id}")
+def get_report(report_id: str, store: ReportStore = Depends(get_store)):
+    report = store.get(report_id)
+    if report is None:
+        raise HTTPException(404, detail="Report not found")
+    return {**report, "report_id": report_id}
