@@ -14,3 +14,11 @@ class InvestigationTests(unittest.TestCase):
         self.assertEqual(report.status,"review_required")
         self.assertEqual({e.id for e in report.evidence},{"1","2"})
         self.assertEqual(investigate(i,rows[:1]).status,"insufficient_evidence")
+
+    def test_hybrid_respects_incident_window(self):
+        now=datetime.now(UTC)
+        i=Incident("i","api",now,"timeout")
+        rows=(Evidence("1",Source.LOG,"api",now,"pool exhausted","log:1"),
+              Evidence("2",Source.LOG,"other",now,"timeout","log:2"))
+        result=investigate(i,rows,embed=lambda texts:[[1,0] for _ in texts])
+        self.assertEqual([e.id for e in result.evidence],["1"])

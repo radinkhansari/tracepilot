@@ -4,6 +4,7 @@ from datetime import timedelta
 from time import perf_counter
 from tracepilot.domain import Evidence, Incident, Source
 from tracepilot.retrieval import bm25, fuse
+from tracepilot.hybrid import hybrid_search
 
 @dataclass(frozen=True)
 class Report:
@@ -12,7 +13,7 @@ class Report:
     observations: tuple[str, ...]
     elapsed_ms: float
 
-def investigate(incident: Incident, evidence: tuple[Evidence, ...], k=8):
+def investigate(incident: Incident, evidence: tuple[Evidence, ...], k=8, *, embed=None, rerank=None):
     start = perf_counter()
     window = tuple(e for e in evidence if e.service == incident.service and
                    incident.started_at-timedelta(hours=24) <= e.observed_at <= incident.started_at+timedelta(hours=1))
@@ -21,7 +22,7 @@ def investigate(incident: Incident, evidence: tuple[Evidence, ...], k=8):
     for group in (window, tuple(e for e in window if e.source in (Source.LOG, Source.METRIC, Source.TRACE)),
                   tuple(e for e in window if e.source in (Source.GITHUB, Source.RUNBOOK))):
         ranks.append([key for key,_ in bm25(query, group, k)])
-    ids = fuse(*ranks, k=k)
+    ids = hybrid_search(query, window, embed, rerank, k) if embed else fuse(*ranks, k=k)
     lookup = {e.id:e for e in window}
     selected = tuple(lookup[key] for key in ids)
     sources = {e.source for e in selected}
