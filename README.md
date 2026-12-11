@@ -43,3 +43,8 @@ With Ollama running on your machine and a compatible model already installed:
 The application sends a bounded evidence prompt only to localhost, never pulls
 a model automatically, and validates cited evidence IDs. Hypotheses remain
 tentative; citation existence does not establish entailment or causality.
+
+## Retrieval evaluation
+Run `PYTHONPATH=src python -m tracepilot.benchmark examples`.
+Reports macro Precision@K, Recall@K, MRR and NDCG for labeled replay JSON
+cases. These are synthetic smoke tests, not an estimate of production accuracy.
