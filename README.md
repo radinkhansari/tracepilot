@@ -36,3 +36,10 @@ report = investigate(incident, evidence, embed=models.embed, rerank=models.reran
 ```
 The default API and CLI remain lexical and require no weights.
 The neural integration is covered by mocked tests, not a measured model benchmark.
+
+## Optional local LLM
+With Ollama running on your machine and a compatible model already installed:
+`PYTHONPATH=src python -m tracepilot.cli examples/incident.json --local-model YOUR_MODEL`.
+The application sends a bounded evidence prompt only to localhost, never pulls
+a model automatically, and validates cited evidence IDs. Hypotheses remain
+tentative; citation existence does not establish entailment or causality.
