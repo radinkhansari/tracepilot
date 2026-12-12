@@ -30,8 +30,11 @@ inference is used. Models are loaded on CPU from local files only.
 PYTHONPATH=src python -m tracepilot.cli examples/incident.json \
   --embedding-model-dir /path/to/embedding --reranker-model-dir /path/to/reranker
 ```
-Omit the reranker flag to use embeddings without a cross-encoder. The API and
-default CLI use keyword retrieval. Model wiring is tested with stubs.
+Omit the reranker flag to use embeddings without a cross-encoder. The API
+and CLI default to keyword retrieval. To enable local models for the API and
+dashboard, set `TRACEPILOT_EMBEDDING_MODEL_DIR` and optionally
+`TRACEPILOT_RERANKER_MODEL_DIR` before starting Uvicorn. Each server process
+loads its models at startup. Model wiring is tested with stubs.
 
 ## Optional local LLM
 With Ollama running on your machine and a compatible model already installed:

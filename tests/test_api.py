@@ -11,7 +11,11 @@ class APITests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         app.dependency_overrides[get_store]=lambda: ReportStore(Path(tmp.name)/"test.db")
         self.addCleanup(app.dependency_overrides.clear)
-        self.client=TestClient(app)
+        from unittest.mock import patch
+        self.enterContext(patch.dict("os.environ", {
+            "TRACEPILOT_EMBEDDING_MODEL_DIR": "", "TRACEPILOT_RERANKER_MODEL_DIR": "",
+        }))
+        self.client=self.enterContext(TestClient(app))
         self.body=json.loads((Path(__file__).parents[1]/"examples/incident.json").read_text())
     def test_health(self):
         self.assertEqual(self.client.get("/health").json(),{"status":"ok"})
@@ -39,3 +43,28 @@ class APITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("evidence_count=3", logs.output[0])
         self.assertNotIn(self.body["evidence"][0]["content"], logs.output[0])
+
+
+class APIModelTests(unittest.TestCase):
+    def test_configured_model_loads_once_and_ranks_requests(self):
+        from unittest.mock import patch
+
+        body = json.loads((Path(__file__).parents[1] / "examples/incident.json").read_text())
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", {
+            "TRACEPILOT_DB": str(Path(directory) / "test.db"),
+            "TRACEPILOT_EMBEDDING_MODEL_DIR": "encoder",
+            "TRACEPILOT_RERANKER_MODEL_DIR": "ranker",
+        }), patch("tracepilot.models.LocalModels") as factory:
+            factory.return_value.embed.side_effect = lambda texts: [[1.0, 0.0] for _ in texts]
+            factory.return_value.rerank.side_effect = lambda pairs: [0.0 for _ in pairs]
+            with TestClient(app) as client:
+                for _ in range(2):
+                    report = client.post("/investigations", json=body)
+                    self.assertEqual(report.status_code, 200)
+                    self.assertEqual(len(report.json()["evidence"]), 3)
+                factory.return_value.embed.side_effect = ValueError("private model detail")
+                response = client.post("/investigations", json=body)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(response.json(), {"detail": "Investigation failed"})
+            factory.assert_called_once_with("encoder", "ranker")
+            self.assertEqual(factory.return_value.rerank.call_count, 2)
