@@ -19,6 +19,12 @@ async def lifespan(app: FastAPI):
     if reranking_path and not embedding_path:
         raise ValueError("TRACEPILOT_RERANKER_MODEL_DIR requires TRACEPILOT_EMBEDDING_MODEL_DIR")
     app.state.retrieval = {}
+    app.state.generate = None
+    model_name = os.getenv("TRACEPILOT_OLLAMA_MODEL")
+    if model_name:
+        from tracepilot.integrations.ollama import Ollama
+
+        app.state.generate = Ollama(model_name)
     if embedding_path:
         from tracepilot.models import LocalModels
 
@@ -31,6 +37,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         app.state.retrieval = {}
+        app.state.generate = None
 
 
 app = FastAPI(title="TracePilot", version="0.1.0", lifespan=lifespan)
@@ -70,7 +77,18 @@ def investigation(body: InvestigationInput, request: Request, store: ReportStore
     except ValueError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
     try:
-        report = jsonable_encoder(asdict(investigate(incident, evidence, **request.app.state.retrieval)))
+        options = request.app.state.retrieval
+        generate = request.app.state.generate
+        if generate is None:
+            report = jsonable_encoder(asdict(investigate(incident, evidence, **options)))
+        else:
+            from tracepilot.reasoning import reason
+
+            investigation_report, hypotheses = reason(incident, evidence, generate, **options)
+            report = jsonable_encoder({
+                **asdict(investigation_report),
+                "hypotheses": [asdict(hypothesis) for hypothesis in hypotheses],
+            })
         report["report_id"] = store.save(report)
         logger.info("investigation status=%s evidence_count=%d elapsed_ms=%.2f",
                     report["status"], len(report["evidence"]), report["elapsed_ms"])

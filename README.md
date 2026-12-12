@@ -39,7 +39,9 @@ loads its models at startup. Model wiring is tested with stubs.
 ## Optional local LLM
 With Ollama running on your machine and a compatible model already installed:
 `PYTHONPATH=src python -m tracepilot.cli examples/incident.json --local-model YOUR_MODEL`.
-The application sends a bounded evidence prompt only to localhost, never pulls
+Set `TRACEPILOT_OLLAMA_MODEL` before starting Uvicorn to enable hypotheses
+in API and dashboard reports. The application sends a bounded evidence prompt
+only to localhost, never pulls
 a model automatically, and validates cited evidence IDs. Hypotheses remain
 tentative; citation existence does not establish entailment or causality.
 

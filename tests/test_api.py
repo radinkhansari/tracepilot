@@ -14,6 +14,7 @@ class APITests(unittest.TestCase):
         from unittest.mock import patch
         self.enterContext(patch.dict("os.environ", {
             "TRACEPILOT_EMBEDDING_MODEL_DIR": "", "TRACEPILOT_RERANKER_MODEL_DIR": "",
+            "TRACEPILOT_OLLAMA_MODEL": "",
         }))
         self.client=self.enterContext(TestClient(app))
         self.body=json.loads((Path(__file__).parents[1]/"examples/incident.json").read_text())
@@ -54,6 +55,7 @@ class APIModelTests(unittest.TestCase):
             "TRACEPILOT_DB": str(Path(directory) / "test.db"),
             "TRACEPILOT_EMBEDDING_MODEL_DIR": "encoder",
             "TRACEPILOT_RERANKER_MODEL_DIR": "ranker",
+            "TRACEPILOT_OLLAMA_MODEL": "",
         }), patch("tracepilot.models.LocalModels") as factory:
             factory.return_value.embed.side_effect = lambda texts: [[1.0, 0.0] for _ in texts]
             factory.return_value.rerank.side_effect = lambda pairs: [0.0 for _ in pairs]
@@ -68,3 +70,30 @@ class APIModelTests(unittest.TestCase):
                 self.assertEqual(response.json(), {"detail": "Investigation failed"})
             factory.assert_called_once_with("encoder", "ranker")
             self.assertEqual(factory.return_value.rerank.call_count, 2)
+
+    def test_local_hypotheses_persist_and_inference_failure_keeps_report(self):
+        from unittest.mock import patch
+
+        body = json.loads((Path(__file__).parents[1] / "examples/incident.json").read_text())
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", {
+            "TRACEPILOT_DB": str(Path(directory) / "test.db"),
+            "TRACEPILOT_EMBEDDING_MODEL_DIR": "",
+            "TRACEPILOT_RERANKER_MODEL_DIR": "",
+            "TRACEPILOT_OLLAMA_MODEL": "local-model",
+        }), patch("tracepilot.integrations.ollama.Ollama") as factory:
+            factory.return_value.return_value = json.dumps({
+                "hypotheses": [{"statement": "Possible database timeout", "supporting_ids": ["log-1"]}],
+            })
+            with TestClient(app) as client:
+                response = client.post("/investigations", json=body)
+                self.assertEqual(response.status_code, 200)
+                report = response.json()
+                self.assertEqual(report["hypotheses"][0]["supporting_ids"], ["log-1"])
+                self.assertEqual(client.get("/investigations/" + report["report_id"]).json(), report)
+
+                factory.return_value.side_effect = OSError("Ollama unreachable")
+                response = client.post("/investigations", json=body)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["hypotheses"], [])
+                self.assertEqual(len(response.json()["evidence"]), 3)
+            factory.assert_called_once_with("local-model")
