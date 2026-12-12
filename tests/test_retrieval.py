@@ -14,3 +14,9 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(fuse(["a","b"], ["c","b"])[0], "b")
     def test_duplicate_not_double_counted(self):
         self.assertEqual(fuse(["b","b","a"], ["a"])[0], "a")
+
+    def test_equal_scores_order_by_id(self):
+        now = datetime.now(UTC)
+        evidence = tuple(Evidence(key, Source.LOG, "api", now, "pool timeout", key)
+                         for key in ("z", "a"))
+        self.assertEqual([key for key, _ in bm25("pool timeout", evidence)], ["a", "z"])

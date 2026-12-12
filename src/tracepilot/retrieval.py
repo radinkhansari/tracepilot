@@ -14,7 +14,7 @@ def bm25(query: str, evidence: tuple[Evidence, ...], k: int = 10):
         return []
     docs = [tokens(f"{e.service} {e.content}") for e in evidence]
     avg = sum(map(len, docs)) / len(docs) or 1
-    terms = set(tokens(query))
+    terms = sorted(set(tokens(query)))
     df = {t: sum(t in d for d in docs) for t in terms}
     scored = []
     for item, doc in zip(evidence, docs):
