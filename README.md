@@ -43,7 +43,9 @@ tentative; citation existence does not establish entailment or causality.
 ## Retrieval evaluation
 Run `PYTHONPATH=src python -m tracepilot.benchmark examples`.
 Reports macro Precision@K, Recall@K, MRR and NDCG for labeled replay JSON
-cases. These are synthetic smoke tests, not an estimate of production accuracy.
+cases. Run again with the same cutoff and the optional model-directory flags
+to compare keyword and neural rankings on identical labels. These synthetic
+cases measure fixture retrieval quality.
 
 ### Add telemetry to a replay
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident

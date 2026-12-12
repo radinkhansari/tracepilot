@@ -3,10 +3,10 @@ import argparse
 import json
 from pathlib import Path
 from statistics import mean
-from tracepilot.cli import run_case
+from tracepilot.cli import add_model_arguments, retrieval_options, run_case
 from tracepilot.evaluation import evaluate_ranking
 
-def benchmark(directory, k=8):
+def benchmark(directory, k=8, *, embed=None, rerank=None):
     if not 1 <= k <= 8:
         raise ValueError("k must be 1–8 (replay retrieves eight items)")
     cases=[]
@@ -18,7 +18,7 @@ def benchmark(directory, k=8):
         evidence_ids = {item["id"] for item in data["evidence"]}
         if not isinstance(gold, list) or any(not isinstance(key, str) or key not in evidence_ids for key in gold):
             raise ValueError(f"{path.name}: relevant_ids must identify evidence in this case")
-        result=run_case(path)
+        result=run_case(path, embed=embed, rerank=rerank)
         metrics=evaluate_ranking([e["id"] for e in result["evidence"]],gold,k)
         cases.append({"case":path.name,**metrics,"status":result["status"]})
     if not cases:
@@ -33,7 +33,8 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory")
     p.add_argument("--k",type=int,default=8)
+    add_model_arguments(p)
     a=p.parse_args()
     if not 1<=a.k<=8:
         p.error("k must be 1–8 (replay retrieves eight items)")
-    print(json.dumps(benchmark(a.directory,a.k),indent=2))
+    print(json.dumps(benchmark(a.directory,a.k,**retrieval_options(p, a)),indent=2))

@@ -21,3 +21,13 @@ class BenchmarkTests(unittest.TestCase):
     def test_rejects_unsupported_cutoff(self):
         with self.assertRaisesRegex(ValueError, "replay retrieves eight"):
             benchmark(".", k=9)
+
+    def test_benchmark_uses_supplied_retrieval_backend(self):
+        from unittest.mock import Mock
+
+        embed = Mock(side_effect=lambda texts: [[1.0, 0.0] for _ in texts])
+        rerank = Mock(side_effect=lambda pairs: [0.0 for _ in pairs])
+        result = benchmark(Path(__file__).parents[1] / "examples", embed=embed, rerank=rerank)
+        self.assertEqual(len(result["cases"]), 4)
+        self.assertTrue(embed.called)
+        self.assertTrue(rerank.called)
