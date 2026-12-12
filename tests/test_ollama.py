@@ -9,3 +9,14 @@ class OllamaTests(unittest.TestCase):
         req=opener.open.call_args.args[0]
         self.assertEqual(req.full_url,"http://127.0.0.1:11434/api/generate")
         self.assertFalse(json.loads(req.data)["stream"])
+
+    def test_local_transports_disable_environment_proxies(self):
+        from unittest.mock import patch
+        from tracepilot.integrations.prometheus import Prometheus
+        for module, constructor in (
+            ("ollama", lambda: Ollama("local-model")),
+            ("prometheus", Prometheus),
+        ):
+            with patch(f"tracepilot.integrations.{module}.build_opener") as factory:
+                constructor()
+                self.assertEqual(factory.call_args.args[0].proxies, {})

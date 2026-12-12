@@ -1,5 +1,5 @@
 """Read-only Prometheus range queries against a local service."""
-from urllib.request import build_opener
+from urllib.request import build_opener, ProxyHandler
 from urllib.parse import urlencode
 from datetime import datetime
 import json
@@ -12,7 +12,7 @@ class Prometheus:
             raise ValueError("Invalid port")
         self.base=f"http://127.0.0.1:{port}"
         self.timeout=timeout
-        self.opener=opener or build_opener(NoRedirect())
+        self.opener=opener or build_opener(ProxyHandler({}), NoRedirect())
     def query_range(self, service, query, start: datetime, end: datetime, step=60):
         if start.utcoffset() is None or end.utcoffset() is None or end<=start or step<1 or (end-start).total_seconds()/step>10000:
             raise ValueError("Invalid or excessive query range")

@@ -1,6 +1,6 @@
 """Local-only Ollama inference; no hosted API or automatic model pull."""
 import json
-from urllib.request import Request, build_opener
+from urllib.request import Request, build_opener, ProxyHandler
 from tracepilot.integrations.transport import NoRedirect
 class Ollama:
     def __init__(self, model, *, port=11434, timeout=120, opener=None):
@@ -9,7 +9,7 @@ class Ollama:
         self.model=model
         self.url=f"http://127.0.0.1:{port}/api/generate"
         self.timeout=timeout
-        self.opener=opener or build_opener(NoRedirect())
+        self.opener=opener or build_opener(ProxyHandler({}), NoRedirect())
     def __call__(self,prompt):
         payload=json.dumps({"model":self.model,"prompt":prompt,"stream":False,"format":"json","options":{"num_predict":1024,"temperature":0}}).encode()
         request=Request(self.url,data=payload,headers={"Content-Type":"application/json"})
