@@ -48,3 +48,11 @@ tentative; citation existence does not establish entailment or causality.
 Run `PYTHONPATH=src python -m tracepilot.benchmark examples`.
 Reports macro Precision@K, Recall@K, MRR and NDCG for labeled replay JSON
 cases. These are synthetic smoke tests, not an estimate of production accuracy.
+
+### Add telemetry to a replay
+Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident
+from a local Prometheus server (port 9090 by default). Use a service-specific
+PromQL selector when your server monitors multiple services.
+Pass `--jaeger-export PATH` to include spans from a local Jaeger JSON export.
+The report includes source error types when an optional input fails.
+Fixture metrics are omitted when extra evidence sources are requested.
