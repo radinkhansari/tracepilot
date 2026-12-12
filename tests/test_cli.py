@@ -16,3 +16,28 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result["source_errors"], {"jaeger": "NotADirectoryError"})
         self.assertEqual(len(result["evidence"]), 3)
         self.assertNotIn("evaluation", result)
+
+    def test_cli_routes_local_models_to_replay(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from tracepilot.cli import main
+
+        with patch("sys.argv", ["tracepilot", "case.json", "--embedding-model-dir",
+                                "encoder", "--reranker-model-dir", "ranker"]), \
+             patch("tracepilot.models.LocalModels") as models, \
+             patch("tracepilot.cli.run_case", return_value={}) as replay, \
+             redirect_stdout(io.StringIO()):
+            main()
+        models.assert_called_once_with(Path("encoder"), Path("ranker"))
+        self.assertIs(replay.call_args.kwargs["embed"], models.return_value.embed)
+        self.assertIs(replay.call_args.kwargs["rerank"], models.return_value.rerank)
+
+    def test_replay_uses_supplied_embedding(self):
+        from unittest.mock import Mock
+
+        fixture = Path(__file__).parents[1] / "examples/incident.json"
+        embed = Mock(side_effect=lambda texts: [[1.0, 0.0] for _ in texts])
+        result = run_case(fixture, embed=embed)
+        self.assertTrue(embed.called)
+        self.assertEqual(len(result["evidence"]), 3)

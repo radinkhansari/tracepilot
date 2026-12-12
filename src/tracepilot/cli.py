@@ -8,7 +8,7 @@ from tracepilot.collection import collect
 from tracepilot.domain import Evidence, Incident, Source
 from tracepilot.investigation import investigate
 
-def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=None):
+def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=None, embed=None, rerank=None):
     data=json.loads(Path(path).read_text())
     raw=data["incident"]
     i=Incident(**{**raw,"started_at":datetime.fromisoformat(raw["started_at"])})
@@ -24,11 +24,11 @@ def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=No
     collected = collect(sources)
     evidence = collected.evidence
     if generate is None:
-        report=investigate(i,evidence)
+        report=investigate(i, evidence, embed=embed, rerank=rerank)
         hypotheses=()
     else:
         from tracepilot.reasoning import reason
-        report,hypotheses=reason(i,evidence,generate)
+        report,hypotheses=reason(i, evidence, generate, embed=embed, rerank=rerank)
     result=asdict(report)
     result["hypotheses"]=[asdict(h) for h in hypotheses]
     if collected.errors:
@@ -40,6 +40,27 @@ def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=No
                               "precision":len(gold & actual)/len(actual) if actual else None}
     return result
 
+def add_model_arguments(parser):
+    parser.add_argument("--embedding-model-dir", type=Path)
+    parser.add_argument("--reranker-model-dir", type=Path)
+
+
+def retrieval_options(parser, args):
+    if args.reranker_model_dir and not args.embedding_model_dir:
+        parser.error("--reranker-model-dir requires --embedding-model-dir")
+    if not args.embedding_model_dir:
+        return {}
+    from tracepilot.models import LocalModels
+    try:
+        models = LocalModels(args.embedding_model_dir, args.reranker_model_dir)
+    except (ImportError, OSError, ValueError) as exc:
+        parser.error(f"Unable to load local retrieval models: {exc}")
+    return {
+        "embed": models.embed,
+        "rerank": models.rerank if args.reranker_model_dir else None,
+    }
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case",type=Path)
@@ -47,7 +68,9 @@ def main():
     parser.add_argument("--prometheus-query", help="PromQL expression for the 30 minutes preceding the incident")
     parser.add_argument("--prometheus-port", type=int, default=9090)
     parser.add_argument("--jaeger-export", type=Path)
+    add_model_arguments(parser)
     args=parser.parse_args()
+    retrieval = retrieval_options(parser, args)
     prometheus = None
     if args.prometheus_query:
         from tracepilot.integrations.prometheus import Prometheus
@@ -56,7 +79,7 @@ def main():
     if args.local_model:
         from tracepilot.integrations.ollama import Ollama
         generate=Ollama(args.local_model)
-    print(json.dumps(run_case(args.case,generate,prometheus=prometheus,query=args.prometheus_query,jaeger_path=args.jaeger_export),default=str,indent=2))
+    print(json.dumps(run_case(args.case,generate,prometheus=prometheus,query=args.prometheus_query,jaeger_path=args.jaeger_export, **retrieval),default=str,indent=2))
 
 if __name__=="__main__":
     main()

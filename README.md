@@ -13,8 +13,7 @@ Python 3.12+. Run `PYTHONPATH=src python -m unittest discover -s tests -v`.
 Run `PYTHONPATH=src python -m tracepilot.cli examples/incident.json`.
 The bundled synthetic fixture demonstrates evidence correlation and retrieval
 precision/recall. It does not establish real-world root-cause accuracy.
-No API keys, model downloads or paid services are needed. Current triage is
-deterministic; local LLM reasoning and live telemetry remain future work.
+The default replay runs without API keys, model downloads or paid services.
 
 ## Local REST API
 Install the free dependencies with `python -m pip install -e '.[api]'`.
@@ -27,15 +26,12 @@ Install `python -m pip install -e '.[ml]'` and provision compatible
 SentenceTransformer and optionally CrossEncoder model directories on your
 own machine (for example BGE embedding and reranker models). No hosted
 inference is used. Models are loaded on CPU from local files only.
-```python
-from tracepilot.models import LocalModels
-from tracepilot.investigation import investigate
-models = LocalModels("/path/to/embedding", "/path/to/reranker")
-# incident and evidence are domain objects.
-report = investigate(incident, evidence, embed=models.embed, rerank=models.rerank)
+```bash
+PYTHONPATH=src python -m tracepilot.cli examples/incident.json \
+  --embedding-model-dir /path/to/embedding --reranker-model-dir /path/to/reranker
 ```
-The default API and CLI remain lexical and require no weights.
-The neural integration is covered by mocked tests, not a measured model benchmark.
+Omit the reranker flag to use embeddings without a cross-encoder. The API and
+default CLI use keyword retrieval. Model wiring is tested with stubs.
 
 ## Optional local LLM
 With Ollama running on your machine and a compatible model already installed:
