@@ -1,0 +1,64 @@
+"""Exercise the real HTTP clients with local protocol fixtures."""
+from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from threading import Thread
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+from tracepilot.integrations.ollama import Ollama
+from tracepilot.integrations.prometheus import Prometheus
+
+
+class FixtureHandler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def reply(self, payload):
+        data = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        request = urlsplit(self.path)
+        if request.path != "/api/v1/query_range":
+            self.send_error(404)
+            return
+        params = parse_qs(request.query)
+        if params.get("query") != ['up{job="api"}']:
+            self.send_error(400)
+            return
+        stamp = float(params["end"][0])
+        self.reply({"status": "success", "data": {"resultType": "matrix",
+                   "result": [{"metric": {"job": "api"}, "values": [[stamp, "1"]]}]}})
+
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path != "/api/generate" or payload.get("model") != "local-test":
+            self.send_error(400)
+            return
+        self.reply({"response": json.dumps({"hypotheses": []})})
+
+
+class LocalHTTPTests(unittest.TestCase):
+    def setUp(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
+        self.addCleanup(server.server_close)
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        self.port = server.server_port
+
+    def test_prometheus_range_response(self):
+        start = datetime(2026, 1, 1, tzinfo=UTC)
+        end = start + timedelta(minutes=5)
+        result = Prometheus(port=self.port).query_range("api", 'up{job="api"}', start, end)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].observed_at, end)
+
+    def test_ollama_json_response(self):
+        response = Ollama("local-test", port=self.port)("Review this incident")
+        self.assertEqual(json.loads(response), {"hypotheses": []})
