@@ -32,3 +32,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         self.assertIn("TracePilot",response.text)
         self.assertIn("text/html",response.headers["content-type"])
+
+    def test_logs_summary_without_evidence_content(self):
+        with self.assertLogs("tracepilot.api", level="INFO") as logs:
+            response = self.client.post("/investigations", json=self.body)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("evidence_count=3", logs.output[0])
+        self.assertNotIn(self.body["evidence"][0]["content"], logs.output[0])

@@ -2,11 +2,14 @@
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.encoders import jsonable_encoder
 from tracepilot.store import ReportStore
+import logging
 import os
 from pydantic import BaseModel, Field, AwareDatetime
 from dataclasses import asdict
 from tracepilot.domain import Incident, Evidence, Source
 from tracepilot.investigation import investigate
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="TracePilot", version="0.1.0")
 
@@ -44,6 +47,8 @@ def investigation(body: InvestigationInput, store: ReportStore = Depends(get_sto
             raise ValueError("Duplicate evidence IDs")
         report = jsonable_encoder(asdict(investigate(incident,evidence)))
         report["report_id"] = store.save(report)
+        logger.info("investigation status=%s evidence_count=%d elapsed_ms=%.2f",
+                    report["status"], len(report["evidence"]), report["elapsed_ms"])
         return report
     except ValueError as exc:
         raise HTTPException(422,detail=str(exc)) from exc
