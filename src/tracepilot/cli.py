@@ -3,12 +3,16 @@ import argparse
 from dataclasses import asdict
 from datetime import datetime, timedelta
 import json
+import os
 from pathlib import Path
 from tracepilot.collection import collect
 from tracepilot.domain import Evidence, Incident, Source
 from tracepilot.investigation import investigate
 
-def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=None, embed=None, rerank=None):
+def run_case(
+    path, generate=None, *, prometheus=None, query=None, jaeger_path=None,
+    github=None, github_repo=None, embed=None, rerank=None,
+):
     data=json.loads(Path(path).read_text())
     raw=data["incident"]
     i=Incident(**{**raw,"started_at":datetime.fromisoformat(raw["started_at"])})
@@ -21,6 +25,11 @@ def run_case(path, generate=None, *, prometheus=None, query=None, jaeger_path=No
     if jaeger_path is not None:
         from tracepilot.integrations.jaeger import trace_evidence
         sources["jaeger"] = lambda: trace_evidence(json.loads(Path(jaeger_path).read_text()))
+    if github is not None and github_repo is not None:
+        owner, repo = github_repo
+        sources["github"] = lambda: github.commits(
+            owner, repo, i.service, i.started_at - timedelta(hours=24), i.started_at
+        )
     collected = collect(sources)
     evidence = collected.evidence
     if generate is None:
@@ -61,6 +70,13 @@ def retrieval_options(parser, args):
     }
 
 
+def repository_name(value):
+    parts = value.split("/")
+    if len(parts) != 2 or any(not part or part.strip() != part for part in parts):
+        raise argparse.ArgumentTypeError("Expected OWNER/REPO")
+    return tuple(parts)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case",type=Path)
@@ -68,6 +84,8 @@ def main():
     parser.add_argument("--prometheus-query", help="PromQL expression for the 30 minutes preceding the incident")
     parser.add_argument("--prometheus-port", type=int, default=9090)
     parser.add_argument("--jaeger-export", type=Path)
+    parser.add_argument("--github-repo", type=repository_name, metavar="OWNER/REPO",
+                        help="Read commits in the 24 hours preceding the incident")
     add_model_arguments(parser)
     args=parser.parse_args()
     retrieval = retrieval_options(parser, args)
@@ -75,11 +93,22 @@ def main():
     if args.prometheus_query:
         from tracepilot.integrations.prometheus import Prometheus
         prometheus = Prometheus(port=args.prometheus_port)
+    github = None
+    if args.github_repo:
+        from tracepilot.integrations.github import GitHubAdapter
+        from tracepilot.integrations.transport import GitHubTransport
+
+        github = GitHubAdapter(GitHubTransport(token=os.getenv("TRACEPILOT_GITHUB_TOKEN")))
     generate=None
     if args.local_model:
         from tracepilot.integrations.ollama import Ollama
         generate=Ollama(args.local_model)
-    print(json.dumps(run_case(args.case,generate,prometheus=prometheus,query=args.prometheus_query,jaeger_path=args.jaeger_export, **retrieval),default=str,indent=2))
+    result = run_case(
+        args.case, generate, prometheus=prometheus, query=args.prometheus_query,
+        jaeger_path=args.jaeger_export, github=github, github_repo=args.github_repo,
+        **retrieval,
+    )
+    print(json.dumps(result, default=str, indent=2))
 
 if __name__=="__main__":
     main()

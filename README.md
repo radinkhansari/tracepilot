@@ -54,3 +54,9 @@ PromQL selector when your server monitors multiple services.
 Pass `--jaeger-export PATH` to include spans from a local Jaeger JSON export.
 The report includes source error types when an optional input fails.
 Fixture metrics are omitted when extra evidence sources are requested.
+
+Pass `--github-repo OWNER/REPO` to fetch commit messages and links from the
+preceding 24 hours. Use a repository associated with the incident's service.
+Public repositories work without authentication, subject to GitHub rate limits.
+Set `TRACEPILOT_GITHUB_TOKEN` in the process environment if a read-only token
+is needed. A commit's timestamp does not establish when it was deployed.

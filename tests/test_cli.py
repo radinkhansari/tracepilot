@@ -41,3 +41,29 @@ class CLITests(unittest.TestCase):
         result = run_case(fixture, embed=embed)
         self.assertTrue(embed.called)
         self.assertEqual(len(result["evidence"]), 3)
+
+    def test_replay_includes_read_only_github_source(self):
+        from datetime import datetime, timedelta
+        import json
+        from unittest.mock import Mock
+        from tracepilot.domain import Evidence, Source
+
+        fixture = Path(__file__).parents[1] / "examples/incident.json"
+        incident = json.loads(fixture.read_text())["incident"]
+        start = datetime.fromisoformat(incident["started_at"])
+        github = Mock()
+        github.commits.return_value = (
+            Evidence("github-extra", Source.GITHUB, incident["service"], start,
+                     incident["symptoms"], "https://github.com/owner/repo/commit/example"),
+        )
+        report = run_case(fixture, github=github, github_repo=("owner", "repo"))
+        github.commits.assert_called_once_with(
+            "owner", "repo", incident["service"], start - timedelta(hours=24), start,
+        )
+        self.assertIn("github-extra", [item["id"] for item in report["evidence"]])
+        self.assertNotIn("evaluation", report)
+
+        github.commits.side_effect = OSError("upstream failure")
+        report = run_case(fixture, github=github, github_repo=("owner", "repo"))
+        self.assertEqual(report["source_errors"], {"github": "OSError"})
+        self.assertEqual(len(report["evidence"]), 3)
