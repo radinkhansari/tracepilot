@@ -1,0 +1,38 @@
+{
+  "incident": {
+    "id": "network",
+    "service": "gateway",
+    "started_at": "2026-12-10T12:00:00Z",
+    "symptoms": "upstream network timeout"
+  },
+  "evidence": [
+    {
+      "id": "e0",
+      "source": "log",
+      "service": "gateway",
+      "observed_at": "2026-12-10T12:00:00Z",
+      "content": "upstream network timeout",
+      "locator": "fixture:e0"
+    },
+    {
+      "id": "e1",
+      "source": "trace",
+      "service": "gateway",
+      "observed_at": "2026-12-10T12:00:00Z",
+      "content": "upstream network timeout 8s",
+      "locator": "fixture:e1"
+    },
+    {
+      "id": "e2",
+      "source": "github",
+      "service": "gateway",
+      "observed_at": "2026-12-10T12:00:00Z",
+      "content": "update copyright notice",
+      "locator": "fixture:e2"
+    }
+  ],
+  "relevant_ids": [
+    "e0",
+    "e1"
+  ]
+}

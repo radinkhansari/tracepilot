@@ -1,0 +1,19 @@
+{
+  "incident": {
+    "id": "healthy",
+    "service": "api",
+    "started_at": "2026-12-10T12:00:00Z",
+    "symptoms": "database timeout"
+  },
+  "evidence": [
+    {
+      "id": "e0",
+      "source": "log",
+      "service": "api",
+      "observed_at": "2026-12-10T12:00:00Z",
+      "content": "routine healthy heartbeat",
+      "locator": "fixture:e0"
+    }
+  ],
+  "relevant_ids": []
+}
