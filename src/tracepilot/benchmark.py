@@ -7,13 +7,19 @@ from tracepilot.cli import run_case
 from tracepilot.evaluation import evaluate_ranking
 
 def benchmark(directory, k=8):
+    if not 1 <= k <= 8:
+        raise ValueError("k must be 1–8 (replay retrieves eight items)")
     cases=[]
     for path in sorted(Path(directory).glob("*.json")):
         data=json.loads(path.read_text())
         if "relevant_ids" not in data:
             continue
+        gold = data["relevant_ids"]
+        evidence_ids = {item["id"] for item in data["evidence"]}
+        if not isinstance(gold, list) or any(not isinstance(key, str) or key not in evidence_ids for key in gold):
+            raise ValueError(f"{path.name}: relevant_ids must identify evidence in this case")
         result=run_case(path)
-        metrics=evaluate_ranking([e["id"] for e in result["evidence"]],data["relevant_ids"],k)
+        metrics=evaluate_ranking([e["id"] for e in result["evidence"]],gold,k)
         cases.append({"case":path.name,**metrics,"status":result["status"]})
     if not cases:
         raise ValueError("No labeled cases")
