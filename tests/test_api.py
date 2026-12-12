@@ -27,3 +27,8 @@ class APITests(unittest.TestCase):
         report=self.client.post("/investigations",json=self.body).json()
         self.assertEqual(self.client.get("/investigations/"+report["report_id"]).json(),report)
         self.assertEqual(self.client.get("/investigations/missing").status_code,404)
+    def test_dashboard(self):
+        response=self.client.get("/")
+        self.assertEqual(response.status_code,200)
+        self.assertIn("TracePilot",response.text)
+        self.assertIn("text/html",response.headers["content-type"])

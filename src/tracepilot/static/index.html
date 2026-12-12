@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TracePilot</title>
+<style>body{font:16px system-ui;background:#101827;color:#e8eef9;margin:0}main{max-width:960px;margin:auto;padding:24px}textarea,input,button{font:inherit;box-sizing:border-box}textarea,input{width:100%;background:#182437;color:#e8eef9;border:1px solid #53647b;border-radius:8px;padding:12px}textarea{min-height:240px}button{padding:10px 16px;border:0;border-radius:8px;background:#9bbefa;color:#101827;cursor:pointer}article{background:#182437;padding:16px;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}label{display:block;margin:12px 0}small{color:#b9c8dd}h1{font-size:32px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head>
+<body><main><h1>TracePilot</h1><p>Evidence-driven incident investigation · local mode</p><p><small>Paste a replay fixture. Results identify evidence for human review, not proven causes.</small></p>
+<form id="investigate"><label for="payload">Incident JSON</label><textarea id="payload" required placeholder='{"incident": {...}, "evidence": [...]}'></textarea><button>Investigate</button></form>
+<form id="lookup"><label for="report-id">Saved report ID</label><input id="report-id" required><button>Retrieve report</button></form>
+<section aria-live="polite" id="results"></section>
+<script>
+const results=document.querySelector('#results');
+function show(data){results.replaceChildren();let heading=document.createElement('h2');heading.textContent=data.status||'Error';results.append(heading);let pre=document.createElement('pre');pre.textContent=JSON.stringify(data,null,2);results.append(pre);if(data.report_id)document.querySelector('#report-id').value=data.report_id;}
+async function request(path,opts){try{const r=await fetch(path,opts);show(await r.json());}catch(e){show({status:'Request failed',message:e.message});}}
+document.querySelector('#investigate').addEventListener('submit',e=>{e.preventDefault();try{let body=JSON.parse(document.querySelector('#payload').value);request('/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(err){show({status:'Invalid JSON',message:err.message});}});
+document.querySelector('#lookup').addEventListener('submit',e=>{e.preventDefault();request('/investigations/'+encodeURIComponent(document.querySelector('#report-id').value));});
+</script></main></body></html>

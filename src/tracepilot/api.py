@@ -54,3 +54,9 @@ def get_report(report_id: str, store: ReportStore = Depends(get_store)):
     if report is None:
         raise HTTPException(404, detail="Report not found")
     return {**report, "report_id": report_id}
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    from pathlib import Path
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse((Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8"))
