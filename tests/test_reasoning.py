@@ -16,3 +16,11 @@ class ReasoningTests(unittest.TestCase):
     def test_abstention_without_model(self):
         def fail(_): raise AssertionError("model must not run")
         self.assertEqual(reason(self.i,self.e[:1],fail)[1],())
+
+    def test_unavailable_local_model_preserves_report(self):
+        def unavailable(_):
+            raise ConnectionRefusedError("local service unavailable")
+        report, hypotheses = reason(self.i, self.e, unavailable)
+        self.assertEqual(report.status, "review_required")
+        self.assertEqual(len(report.evidence), 2)
+        self.assertEqual(hypotheses, ())

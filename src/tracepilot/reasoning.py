@@ -28,5 +28,5 @@ def reason(incident, evidence, generate, *, k=8, embed=None, rerank=None):
             h.validate(report.evidence)
             validated.append(h)
         return report, tuple(validated)
-    except (ValueError,KeyError,TypeError):
+    except (ValueError, KeyError, TypeError, OSError, RecursionError):
         return report, ()
