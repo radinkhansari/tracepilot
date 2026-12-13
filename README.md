@@ -142,3 +142,8 @@ Set `TRACEPILOT_CHROMIUM_PATH` to use an existing Chromium executable.
 The test starts its own loopback server and temporary SQLite database.
 It submits an incident, reloads its saved report, and checks the missing-report
 error.
+
+To test against a Jaeger v2 binary, run
+`TRACEPILOT_JAEGER_BINARY=/path/to/jaeger PYTHONPATH=src python -m unittest discover -s tests -p test_jaeger_live.py -v`.
+The test launches a loopback-only, in-memory instance and submits one
+synthetic span before verifying that TracePilot can read it.
