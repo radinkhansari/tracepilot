@@ -14,13 +14,17 @@ def run_case(path, generate=None, **options):
 
 
 def run_replay(
-    data, generate=None, *, prometheus=None, query=None, jaeger_path=None, jaeger=None, trace_id=None,
+    data, generate=None, *, prometheus=None, query=None, log_path=None, jaeger_path=None, jaeger=None, trace_id=None,
     github=None, github_repo=None, embed=None, rerank=None, workflow=None,
 ):
     raw=data["incident"]
     i=Incident(**{**raw,"started_at":datetime.fromisoformat(raw["started_at"])})
     evidence=tuple(Evidence(**{**r,"source":Source(r["source"]),"observed_at":datetime.fromisoformat(r["observed_at"])}) for r in data["evidence"])
     sources = {"fixture": lambda: evidence}
+    if log_path is not None:
+        from tracepilot.telemetry import log_export
+
+        sources["logs"] = lambda: log_export(log_path)
     if prometheus is not None and query:
         sources["prometheus"] = lambda: prometheus.query_range(
             i.service, query, i.started_at - timedelta(minutes=30), i.started_at
@@ -90,6 +94,7 @@ def main():
     parser.add_argument("--local-model", help="Already installed Ollama model name")
     parser.add_argument("--prometheus-query", help="PromQL expression for the 30 minutes preceding the incident")
     parser.add_argument("--prometheus-port", type=int, default=9090)
+    parser.add_argument("--logs-jsonl", type=Path, help="Read an application log export")
     trace_input = parser.add_mutually_exclusive_group()
     trace_input.add_argument("--jaeger-export", type=Path)
     trace_input.add_argument("--jaeger-trace-id", help="Read a single trace from local Jaeger v3")
@@ -128,7 +133,7 @@ def main():
             parser.error("Install the graph extra to use --langgraph")
     result = run_case(
         args.case, generate, prometheus=prometheus, query=args.prometheus_query,
-        jaeger_path=args.jaeger_export, jaeger=jaeger, trace_id=args.jaeger_trace_id,
+        log_path=args.logs_jsonl, jaeger_path=args.jaeger_export, jaeger=jaeger, trace_id=args.jaeger_trace_id,
         github=github, github_repo=args.github_repo,
         workflow=workflow, **retrieval,
     )

@@ -1,20 +1,32 @@
 """Replay normalized logs and Prometheus range-query responses."""
+from collections.abc import Iterable
 from datetime import datetime, UTC
 from hashlib import sha256
 import json
 import math
+from pathlib import Path
 from tracepilot.domain import Evidence, Source
 
 def _id(source, *parts):
     return source + ":" + sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:24]
 
-def logs(rows: list[dict]) -> tuple[Evidence, ...]:
+def logs(rows: Iterable[dict]) -> tuple[Evidence, ...]:
     result = {}
     for row in rows:
         stamp = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
         key = _id("log", row["service"], stamp.isoformat(), row["message"])
         result[key] = Evidence(key, Source.LOG, row["service"], stamp, row["message"], key)
     return tuple(result.values())
+
+def log_export(path) -> tuple[Evidence, ...]:
+    """Read a bounded JSON Lines application log export."""
+    limit = 4_000_000
+    with Path(path).open("rb") as source:
+        raw = source.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("Log export exceeds size limit")
+    return logs(json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip())
+
 
 def metrics(payload: dict, service: str, query: str) -> tuple[Evidence, ...]:
     if payload.get("status") != "success" or payload["data"].get("resultType") != "matrix":

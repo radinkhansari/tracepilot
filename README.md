@@ -76,6 +76,10 @@ output, or an unavailable model. Label overlap measures citation selection.
 Judging whether the cited evidence supports a specific claim requires review.
 
 ### Add telemetry to a replay
+Pass `--logs-jsonl PATH` to add a local UTF-8 log export, with one JSON
+object per line containing `timestamp`, `service`, and `message`.
+The timestamp must include a time zone. Exports are limited to 4 MB.
+
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident
 from a local Prometheus server (port 9090 by default). Use a service-specific
 PromQL selector when your server monitors multiple services.

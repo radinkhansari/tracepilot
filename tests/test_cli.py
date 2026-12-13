@@ -67,3 +67,24 @@ class CLITests(unittest.TestCase):
         report = run_case(fixture, github=github, github_repo=("owner", "repo"))
         self.assertEqual(report["source_errors"], {"github": "OSError"})
         self.assertEqual(len(report["evidence"]), 3)
+
+    def test_jsonl_log_source_replays_and_reports_failure(self):
+        import json
+        from tempfile import TemporaryDirectory
+
+        fixture = Path(__file__).parents[1] / "examples/incident.json"
+        incident = json.loads(fixture.read_bytes())["incident"]
+        row = json.dumps({"timestamp": incident["started_at"], "service": incident["service"],
+                          "message": "checkout database connection timeout log export marker"})
+        with TemporaryDirectory() as directory:
+            export = Path(directory) / "logs.jsonl"
+            export.write_text(f"{row}\n\n{row}\n", encoding="utf-8")
+            report = run_case(fixture, log_path=export)
+            matched = [item for item in report["evidence"] if "log export marker" in item["content"]]
+            self.assertEqual(len(matched), 1)
+            self.assertNotIn("evaluation", report)
+
+            export.write_text(f"{row}\nmalformed\n", encoding="utf-8")
+            report = run_case(fixture, log_path=export)
+            self.assertEqual(report["source_errors"], {"logs": "JSONDecodeError"})
+            self.assertEqual(len(report["evidence"]), 3)
