@@ -57,7 +57,10 @@ to compare keyword and neural rankings on identical labels. These synthetic
 cases measure fixture retrieval quality. Each report records the retrieval
 backend, fixture SHA-256 digests, and ranked evidence IDs so results can be
 compared against the same input bytes. Record the model revision separately
-when comparing local weights.
+when comparing local weights. Save a baseline with
+`PYTHONPATH=src python -m tracepilot.benchmark examples > baseline.json`,
+then pass `--baseline baseline.json` to get changes in the macro metrics.
+Comparison requires the same fixture hashes and cutoff.
 
 ### Add telemetry to a replay
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident

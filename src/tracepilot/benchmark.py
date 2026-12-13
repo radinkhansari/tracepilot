@@ -40,12 +40,34 @@ def benchmark(directory, k=8, *, embed=None, rerank=None):
         backend = "hybrid_reranked" if rerank is not None else "hybrid"
     return {"cases": cases, "macro": averages, "k": k, "backend": backend}
 
+
+def compare_baseline(baseline, candidate):
+    """Compute differences only for identical benchmark cases and cutoffs."""
+    def identity(report):
+        return {case["case"]: case["fixture_sha256"] for case in report["cases"]}
+
+    if baseline["k"] != candidate["k"] or identity(baseline) != identity(candidate):
+        raise ValueError("Baseline and candidate must use the same cutoff and fixture snapshots")
+    delta = {}
+    for metric, value in candidate["macro"].items():
+        previous = baseline["macro"][metric]
+        delta[metric] = value - previous if value is not None and previous is not None else None
+    return {"baseline_backend": baseline["backend"], "macro_delta": delta}
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory")
     p.add_argument("--k",type=int,default=8)
+    p.add_argument("--baseline", type=Path, help="Compare to a saved benchmark JSON report")
     add_model_arguments(p)
     a=p.parse_args()
     if not 1<=a.k<=8:
         p.error("k must be 1–8 (replay retrieves eight items)")
-    print(json.dumps(benchmark(a.directory,a.k,**retrieval_options(p, a)),indent=2))
+    report = benchmark(a.directory, a.k, **retrieval_options(p, a))
+    if a.baseline:
+        try:
+            baseline = json.loads(a.baseline.read_bytes())
+            report["comparison"] = compare_baseline(baseline, report)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            p.error(f"Invalid baseline: {exc}")
+    print(json.dumps(report, indent=2))

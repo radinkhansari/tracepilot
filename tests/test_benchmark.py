@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from tracepilot.benchmark import benchmark
+from tracepilot.benchmark import benchmark, compare_baseline
 class BenchmarkTests(unittest.TestCase):
     def test_replay(self):
         result=benchmark(Path(__file__).parents[1]/"examples")
@@ -39,3 +39,22 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["backend"], "hybrid_reranked")
         self.assertTrue(embed.called)
         self.assertTrue(rerank.called)
+
+    def test_compare_baseline_requires_same_fixtures_and_cutoff(self):
+        from copy import deepcopy
+
+        baseline = benchmark(Path(__file__).parents[1] / "examples")
+        candidate = deepcopy(baseline)
+        candidate["backend"] = "hybrid"
+        candidate["macro"]["recall_at_k"] = 0.75
+        comparison = compare_baseline(baseline, candidate)
+        self.assertEqual(comparison["baseline_backend"], "keyword")
+        self.assertEqual(comparison["macro_delta"]["recall_at_k"], -0.25)
+        candidate["cases"][0]["fixture_sha256"] = "different"
+        with self.assertRaisesRegex(ValueError, "fixture snapshots"):
+            compare_baseline(baseline, candidate)
+
+        candidate = deepcopy(baseline)
+        candidate["k"] = 4
+        with self.assertRaisesRegex(ValueError, "cutoff"):
+            compare_baseline(baseline, candidate)
