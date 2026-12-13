@@ -1,12 +1,13 @@
 """Local HTTP interface; no external model or network required."""
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from tracepilot.store import ReportStore
 import logging
 import os
 from pydantic import BaseModel, Field, AwareDatetime
 from dataclasses import asdict
+from time import perf_counter
 from tracepilot.domain import Incident, Evidence, Source
 from tracepilot.investigation import investigate
 
@@ -74,7 +75,11 @@ def health():
     return {"status":"ok"}
 
 @app.post("/investigations")
-def investigation(body: InvestigationInput, request: Request, store: ReportStore = Depends(get_store)):
+def investigation(
+    body: InvestigationInput, request: Request, response: Response,
+    store: ReportStore = Depends(get_store),
+):
+    started = perf_counter()
     try:
         incident = Incident(**body.incident.model_dump())
         evidence = tuple(Evidence(**e.model_dump()) for e in body.evidence)
@@ -99,9 +104,19 @@ def investigation(body: InvestigationInput, request: Request, store: ReportStore
         if generate is not None:
             payload["hypotheses"] = [asdict(hypothesis) for hypothesis in hypotheses]
         report = jsonable_encoder(payload)
+        save_started = perf_counter()
         report["report_id"] = store.save(report)
-        logger.info("investigation status=%s evidence_count=%d elapsed_ms=%.2f",
-                    report["status"], len(report["evidence"]), report["elapsed_ms"])
+        finished = perf_counter()
+        storage_ms = (finished - save_started) * 1000
+        total_ms = (finished - started) * 1000
+        ranking_ms = report["elapsed_ms"]
+        response.headers["Server-Timing"] = (
+            f"ranking;dur={ranking_ms:.2f}, storage;dur={storage_ms:.2f}, handler;dur={total_ms:.2f}"
+        )
+        logger.info(
+            "investigation status=%s evidence_count=%d elapsed_ms=%.2f storage_ms=%.2f handler_ms=%.2f",
+            report["status"], len(report["evidence"]), ranking_ms, storage_ms, total_ms,
+        )
         return report
     except ValueError as exc:
         logger.error("investigation failed: error_type=%s", type(exc).__name__)

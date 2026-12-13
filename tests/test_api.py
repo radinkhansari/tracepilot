@@ -44,6 +44,11 @@ class APITests(unittest.TestCase):
             response = self.client.post("/investigations", json=self.body)
         self.assertEqual(response.status_code, 200)
         self.assertIn("evidence_count=3", logs.output[0])
+        self.assertIn("handler_ms=", logs.output[0])
+        timings = dict(part.split(";dur=") for part in response.headers["Server-Timing"].split(", "))
+        self.assertEqual(set(timings), {"ranking", "storage", "handler"})
+        self.assertGreaterEqual(float(timings["handler"]), float(timings["ranking"]))
+        self.assertGreaterEqual(float(timings["handler"]), float(timings["storage"]))
         self.assertNotIn(self.body["evidence"][0]["content"], logs.output[0])
 
 
