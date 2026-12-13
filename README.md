@@ -116,3 +116,18 @@ Each round trip submits an investigation, verifies the saved report, and
 records latency. The check fails on request errors, mismatched reports, or
 duplicate report IDs. It leaves the submitted reports in the dedicated
 database. Results describe the local machine and selected fixture.
+
+## Local dashboard smoke test
+
+With the API dependencies installed, install Playwright and its browser once:
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+TRACEPILOT_BROWSER_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_dashboard_browser.py -v
+```
+
+Set `TRACEPILOT_CHROMIUM_PATH` to use an existing Chromium executable.
+The test starts its own loopback server and temporary SQLite database.
+It submits an incident, reloads its saved report, and checks the missing-report
+error.
