@@ -7,7 +7,7 @@ from statistics import mean
 from tracepilot.cli import add_model_arguments, retrieval_options, run_replay
 from tracepilot.evaluation import evaluate_ranking
 
-def benchmark(directory, k=8, *, embed=None, rerank=None):
+def benchmark(directory, k=8, *, embed=None, rerank=None, generate=None):
     if not 1 <= k <= 8:
         raise ValueError("k must be 1–8 (replay retrieves eight items)")
     cases=[]
@@ -20,15 +20,24 @@ def benchmark(directory, k=8, *, embed=None, rerank=None):
         evidence_ids = {item["id"] for item in data["evidence"]}
         if not isinstance(gold, list) or any(not isinstance(key, str) or key not in evidence_ids for key in gold):
             raise ValueError(f"{path.name}: relevant_ids must identify evidence in this case")
-        result=run_replay(data, embed=embed, rerank=rerank)
+        result=run_replay(data, generate, embed=embed, rerank=rerank)
         metrics=evaluate_ranking([e["id"] for e in result["evidence"]],gold,k)
-        cases.append({
+        case = {
             "case": path.name,
             "fixture_sha256": sha256(snapshot).hexdigest(),
             "ranked_ids": [item["id"] for item in result["evidence"][:k]],
             **metrics,
             "status": result["status"],
-        })
+        }
+        if generate is not None:
+            support = {key for hypothesis in result["hypotheses"] for key in hypothesis["supporting_ids"]}
+            case["reasoning"] = {
+                "generation_allowed": result["status"] != "insufficient_evidence",
+                "validated_hypotheses": len(result["hypotheses"]),
+                "supporting_ids": sorted(support),
+                "support_label_precision": len(support.intersection(gold)) / len(support) if support else None,
+            }
+        cases.append(case)
     if not cases:
         raise ValueError("No labeled cases")
     averages={}
@@ -38,7 +47,20 @@ def benchmark(directory, k=8, *, embed=None, rerank=None):
     backend = "keyword"
     if embed is not None:
         backend = "hybrid_reranked" if rerank is not None else "hybrid"
-    return {"cases": cases, "macro": averages, "k": k, "backend": backend}
+    report = {"cases": cases, "macro": averages, "k": k, "backend": backend}
+    if generate is not None:
+        reasoning = [case["reasoning"] for case in cases]
+        eligible = sum(case["generation_allowed"] for case in reasoning)
+        returned = sum(case["validated_hypotheses"] > 0 for case in reasoning)
+        precision = [case["support_label_precision"] for case in reasoning
+                     if case["support_label_precision"] is not None]
+        report["reasoning"] = {
+            "eligible_cases": eligible,
+            "cases_with_validated_hypotheses": returned,
+            "generation_coverage": returned / eligible if eligible else None,
+            "macro_support_label_precision": mean(precision) if precision else None,
+        }
+    return report
 
 
 def compare_baseline(baseline, candidate):
@@ -59,11 +81,22 @@ if __name__=="__main__":
     p.add_argument("directory")
     p.add_argument("--k",type=int,default=8)
     p.add_argument("--baseline", type=Path, help="Compare to a saved benchmark JSON report")
+    p.add_argument("--local-model", help="Evaluate hypotheses using an installed local Ollama model")
     add_model_arguments(p)
     a=p.parse_args()
     if not 1<=a.k<=8:
         p.error("k must be 1–8 (replay retrieves eight items)")
-    report = benchmark(a.directory, a.k, **retrieval_options(p, a))
+    generate = None
+    if a.local_model:
+        from tracepilot.integrations.ollama import Ollama
+
+        try:
+            generate = Ollama(a.local_model)
+        except ValueError as exc:
+            p.error(str(exc))
+    report = benchmark(a.directory, a.k, generate=generate, **retrieval_options(p, a))
+    if generate is not None:
+        report["reasoning"]["model"] = generate.model
     if a.baseline:
         try:
             baseline = json.loads(a.baseline.read_bytes())

@@ -58,3 +58,23 @@ class BenchmarkTests(unittest.TestCase):
         candidate["k"] = 4
         with self.assertRaisesRegex(ValueError, "cutoff"):
             compare_baseline(baseline, candidate)
+
+    def test_reasoning_evaluation_separates_gated_and_empty_outputs(self):
+        from unittest.mock import Mock
+
+        generate = Mock(side_effect=[
+            '{"hypotheses":[{"statement":"Pool timeout","supporting_ids":["log-1"]}]}',
+            '{"hypotheses":[{"statement":"Bad reference","supporting_ids":["missing"]}]}',
+        ])
+        report = benchmark(Path(__file__).parents[1] / "examples", generate=generate)
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(report["reasoning"], {
+            "eligible_cases": 2,
+            "cases_with_validated_hypotheses": 1,
+            "generation_coverage": 0.5,
+            "macro_support_label_precision": 1.0,
+        })
+        cases = {case["case"]: case["reasoning"] for case in report["cases"]}
+        self.assertFalse(cases["ambiguous.json"]["generation_allowed"])
+        self.assertTrue(cases["network.json"]["generation_allowed"])
+        self.assertIsNone(cases["network.json"]["support_label_precision"])

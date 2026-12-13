@@ -68,6 +68,13 @@ when comparing local weights. Save a baseline with
 then pass `--baseline baseline.json` to get changes in the macro metrics.
 Comparison requires the same fixture hashes and cutoff.
 
+Pass `--local-model YOUR_MODEL` to evaluate optional Ollama hypotheses as
+well. The report counts eligible cases, cases with validated output, and
+overlap between supporting citations and fixture relevance labels.
+An eligible case with no validated output may reflect abstention, invalid
+output, or an unavailable model. Label overlap measures citation selection.
+Judging whether the cited evidence supports a specific claim requires review.
+
 ### Add telemetry to a replay
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident
 from a local Prometheus server (port 9090 by default). Use a service-specific
