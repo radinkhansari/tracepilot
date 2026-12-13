@@ -73,3 +73,8 @@ replay command. The local graph ranks evidence first, then calls the optional
 Ollama model only when enough source types are available for review. It uses
 the same citation validation as the default CLI. The graph runs in process
 and disables LangSmith tracing during execution.
+
+For the API and dashboard, install both extras with
+`python -m pip install -e '.[api,graph]'` and start Uvicorn with
+`TRACEPILOT_LANGGRAPH=1`. The server compiles one graph per process.
+Set `TRACEPILOT_OLLAMA_MODEL` separately to enable hypothesis generation.

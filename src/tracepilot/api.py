@@ -33,11 +33,17 @@ async def lifespan(app: FastAPI):
             "embed": models.embed,
             "rerank": models.rerank if reranking_path else None,
         }
+    app.state.workflow = None
+    if os.getenv("TRACEPILOT_LANGGRAPH") == "1":
+        from tracepilot.workflow import build_workflow
+
+        app.state.workflow = build_workflow(app.state.generate, **app.state.retrieval)
     try:
         yield
     finally:
         app.state.retrieval = {}
         app.state.generate = None
+        app.state.workflow = None
 
 
 app = FastAPI(title="TracePilot", version="0.1.0", lifespan=lifespan)
@@ -79,16 +85,20 @@ def investigation(body: InvestigationInput, request: Request, store: ReportStore
     try:
         options = request.app.state.retrieval
         generate = request.app.state.generate
-        if generate is None:
-            report = jsonable_encoder(asdict(investigate(incident, evidence, **options)))
-        else:
+        workflow = request.app.state.workflow
+        hypotheses = ()
+        if workflow is not None:
+            investigation_report, hypotheses = workflow(incident, evidence)
+        elif generate is not None:
             from tracepilot.reasoning import reason
 
             investigation_report, hypotheses = reason(incident, evidence, generate, **options)
-            report = jsonable_encoder({
-                **asdict(investigation_report),
-                "hypotheses": [asdict(hypothesis) for hypothesis in hypotheses],
-            })
+        else:
+            investigation_report = investigate(incident, evidence, **options)
+        payload = asdict(investigation_report)
+        if generate is not None:
+            payload["hypotheses"] = [asdict(hypothesis) for hypothesis in hypotheses]
+        report = jsonable_encoder(payload)
         report["report_id"] = store.save(report)
         logger.info("investigation status=%s evidence_count=%d elapsed_ms=%.2f",
                     report["status"], len(report["evidence"]), report["elapsed_ms"])
