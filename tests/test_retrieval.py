@@ -20,3 +20,20 @@ class RetrievalTests(unittest.TestCase):
         evidence = tuple(Evidence(key, Source.LOG, "api", now, "pool timeout", key)
                          for key in ("z", "a"))
         self.assertEqual([key for key, _ in bm25("pool timeout", evidence)], ["a", "z"])
+
+    def test_bm25_matches_reference_for_repeated_terms_and_uneven_documents(self):
+        from math import log
+
+        now = datetime.now(UTC)
+        evidence = (
+            Evidence("a", Source.LOG, "api", now, "pool pool timeout", "a"),
+            Evidence("b", Source.LOG, "api", now, "pool", "b"),
+        )
+        scores = dict(bm25("pool timeout pool", evidence))
+        pool_idf = log(1 + .5 / 2.5)
+        timeout_idf = log(1 + 1.5 / 1.5)
+        norm_a = 1.2 * (.25 + .75 * 4 / 3)
+        norm_b = 1.2 * (.25 + .75 * 2 / 3)
+        self.assertAlmostEqual(scores["a"], pool_idf * 4.4 / (2 + norm_a)
+                               + timeout_idf * 2.2 / (1 + norm_a))
+        self.assertAlmostEqual(scores["b"], pool_idf * 2.2 / (1 + norm_b))

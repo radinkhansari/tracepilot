@@ -18,11 +18,13 @@ def investigate(incident: Incident, evidence: tuple[Evidence, ...], k=8, *, embe
     window = tuple(e for e in evidence if e.service == incident.service and
                    incident.started_at-timedelta(hours=24) <= e.observed_at <= incident.started_at+timedelta(hours=1))
     query = f"{incident.service} {incident.symptoms}"
-    ranks = []
-    for group in (window, tuple(e for e in window if e.source in (Source.LOG, Source.METRIC, Source.TRACE)),
-                  tuple(e for e in window if e.source in (Source.GITHUB, Source.RUNBOOK))):
-        ranks.append([key for key,_ in bm25(query, group, k)])
-    ids = hybrid_search(query, window, embed, rerank, k) if embed else fuse(*ranks, k=k)
+    if embed is not None:
+        ids = hybrid_search(query, window, embed, rerank, k)
+    else:
+        telemetry = tuple(e for e in window if e.source in (Source.LOG, Source.METRIC, Source.TRACE))
+        changes = tuple(e for e in window if e.source in (Source.GITHUB, Source.RUNBOOK))
+        ranks = ([key for key, _ in bm25(query, group, k)] for group in (window, telemetry, changes))
+        ids = fuse(*ranks, k=k)
     lookup = {e.id:e for e in window}
     selected = tuple(lookup[key] for key in ids)
     sources = {e.source for e in selected}

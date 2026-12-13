@@ -15,11 +15,14 @@ def bm25(query: str, evidence: tuple[Evidence, ...], k: int = 10):
     docs = [tokens(f"{e.service} {e.content}") for e in evidence]
     avg = sum(map(len, docs)) / len(docs) or 1
     terms = sorted(set(tokens(query)))
-    df = {t: sum(t in d for d in docs) for t in terms}
+    counts_by_doc = [Counter(doc) for doc in docs]
+    inverse_frequency = {}
+    for term in terms:
+        frequency = sum(term in counts for counts in counts_by_doc)
+        inverse_frequency[term] = log(1 + (len(docs) - frequency + .5) / (frequency + .5))
     scored = []
-    for item, doc in zip(evidence, docs):
-        counts = Counter(doc)
-        score = sum(log(1 + (len(docs)-df[t]+.5)/(df[t]+.5)) *
+    for item, doc, counts in zip(evidence, docs, counts_by_doc):
+        score = sum(inverse_frequency[t] *
                     counts[t]*2.2/(counts[t]+1.2*(.25+.75*len(doc)/avg))
                     for t in terms if counts[t])
         if score > 0:
