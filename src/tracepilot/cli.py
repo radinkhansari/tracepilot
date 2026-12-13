@@ -11,7 +11,7 @@ from tracepilot.investigation import investigate
 
 def run_case(
     path, generate=None, *, prometheus=None, query=None, jaeger_path=None,
-    github=None, github_repo=None, embed=None, rerank=None,
+    github=None, github_repo=None, embed=None, rerank=None, workflow=None,
 ):
     data=json.loads(Path(path).read_text())
     raw=data["incident"]
@@ -32,7 +32,9 @@ def run_case(
         )
     collected = collect(sources)
     evidence = collected.evidence
-    if generate is None:
+    if workflow is not None:
+        report, hypotheses = workflow(i, evidence)
+    elif generate is None:
         report=investigate(i, evidence, embed=embed, rerank=rerank)
         hypotheses=()
     else:
@@ -86,6 +88,7 @@ def main():
     parser.add_argument("--jaeger-export", type=Path)
     parser.add_argument("--github-repo", type=repository_name, metavar="OWNER/REPO",
                         help="Read commits in the 24 hours preceding the incident")
+    parser.add_argument("--langgraph", action="store_true", help="Use the optional local graph workflow")
     add_model_arguments(parser)
     args=parser.parse_args()
     retrieval = retrieval_options(parser, args)
@@ -103,10 +106,18 @@ def main():
     if args.local_model:
         from tracepilot.integrations.ollama import Ollama
         generate=Ollama(args.local_model)
+    workflow = None
+    if args.langgraph:
+        from tracepilot.workflow import build_workflow
+
+        try:
+            workflow = build_workflow(generate, **retrieval)
+        except ImportError:
+            parser.error("Install the graph extra to use --langgraph")
     result = run_case(
         args.case, generate, prometheus=prometheus, query=args.prometheus_query,
         jaeger_path=args.jaeger_export, github=github, github_repo=args.github_repo,
-        **retrieval,
+        workflow=workflow, **retrieval,
     )
     print(json.dumps(result, default=str, indent=2))
 

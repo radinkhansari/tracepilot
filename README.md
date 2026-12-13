@@ -65,3 +65,11 @@ preceding 24 hours. Use a repository associated with the incident's service.
 Public repositories work without authentication, subject to GitHub rate limits.
 Set `TRACEPILOT_GITHUB_TOKEN` in the process environment if a read-only token
 is needed. A commit's timestamp does not establish when it was deployed.
+
+## Optional LangGraph workflow
+
+Install `python -m pip install -e '.[graph]'` and add `--langgraph` to the
+replay command. The local graph ranks evidence first, then calls the optional
+Ollama model only when enough source types are available for review. It uses
+the same citation validation as the default CLI. The graph runs in process
+and disables LangSmith tracing during execution.
