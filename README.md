@@ -66,7 +66,8 @@ compared against the same input bytes. Record the model revision separately
 when comparing local weights. Save a baseline with
 `PYTHONPATH=src python -m tracepilot.benchmark examples > baseline.json`,
 then pass `--baseline baseline.json` to get changes in the macro metrics.
-Comparison requires the same fixture hashes and cutoff.
+Comparison requires the same fixture hashes and cutoff. See the
+[measured CPU baseline](docs/benchmark.md) for model revisions and results.
 
 Pass `--local-model YOUR_MODEL` to evaluate optional Ollama hypotheses as
 well. The report counts eligible cases, cases with validated output, and
