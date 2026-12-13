@@ -43,7 +43,11 @@ dashboard, set `TRACEPILOT_EMBEDDING_MODEL_DIR` and optionally
 loads its models at startup. Model wiring is tested with stubs.
 
 ## Optional local LLM
-With Ollama running on your machine and a compatible model already installed:
+Start Ollama in local-only mode with `OLLAMA_NO_CLOUD=1 ollama serve`
+or [disable cloud features in its server configuration](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).
+Use a model already installed on your machine. TracePilot rejects explicit
+cloud model tags, while the Ollama server setting controls whether the
+daemon can forward requests.
 `PYTHONPATH=src python -m tracepilot.cli examples/incident.json --local-model YOUR_MODEL`.
 Set `TRACEPILOT_OLLAMA_MODEL` before starting Uvicorn to enable hypotheses
 in API and dashboard reports. The application sends a bounded evidence prompt

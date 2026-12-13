@@ -10,6 +10,13 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(req.full_url,"http://127.0.0.1:11434/api/generate")
         self.assertFalse(json.loads(req.data)["stream"])
 
+    def test_cloud_models_are_rejected_before_network_use(self):
+        opener = Mock()
+        for model in ("gemma4:cloud", "gemma4:latest-cloud", "gemma4:CLOUD "):
+            with self.subTest(model=model), self.assertRaisesRegex(ValueError, "installed local"):
+                Ollama(model, opener=opener)
+        opener.open.assert_not_called()
+
     def test_local_transports_disable_environment_proxies(self):
         from unittest.mock import patch
         from tracepilot.integrations.prometheus import Prometheus

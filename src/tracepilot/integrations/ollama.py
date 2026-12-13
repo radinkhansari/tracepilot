@@ -6,7 +6,10 @@ class Ollama:
     def __init__(self, model, *, port=11434, timeout=120, opener=None):
         if not model.strip() or not 1<=port<=65535:
             raise ValueError("Invalid model or port")
-        self.model=model
+        model_name = model.strip()
+        if model_name.casefold().endswith((":cloud", "-cloud")):
+            raise ValueError("Choose an installed local Ollama model instead of a cloud model")
+        self.model=model_name
         self.url=f"http://127.0.0.1:{port}/api/generate"
         self.timeout=timeout
         self.opener=opener or build_opener(ProxyHandler({}), NoRedirect())
