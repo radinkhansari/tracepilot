@@ -6,9 +6,92 @@
 <form id="lookup"><label for="report-id">Saved report ID</label><input id="report-id" required><button>Retrieve report</button></form>
 <section aria-live="polite" id="results"></section>
 <script>
-const results=document.querySelector('#results');
-function show(data){results.replaceChildren();let heading=document.createElement('h2');heading.textContent=data.status||'Error';results.append(heading);let pre=document.createElement('pre');pre.textContent=JSON.stringify(data,null,2);results.append(pre);if(data.report_id)document.querySelector('#report-id').value=data.report_id;}
-async function request(path,opts){try{const r=await fetch(path,opts);show(await r.json());}catch(e){show({status:'Request failed',message:e.message});}}
-document.querySelector('#investigate').addEventListener('submit',e=>{e.preventDefault();try{let body=JSON.parse(document.querySelector('#payload').value);request('/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(err){show({status:'Invalid JSON',message:err.message});}});
-document.querySelector('#lookup').addEventListener('submit',e=>{e.preventDefault();request('/investigations/'+encodeURIComponent(document.querySelector('#report-id').value));});
+const results = document.querySelector('#results');
+const reportId = document.querySelector('#report-id');
+
+function add(parent, tag, value) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  parent.append(element);
+  return element;
+}
+
+function showReport(report) {
+  results.replaceChildren();
+  const status = report.status === 'review_required' ? 'Review required' : 'Insufficient evidence';
+  add(results, 'h2', status);
+  add(results, 'p', `Report ${report.report_id} · Ranking took ${report.elapsed_ms.toFixed(2)} ms`);
+  reportId.value = report.report_id;
+
+  if (report.hypotheses?.length) {
+    add(results, 'h3', 'Possible causes');
+    for (const hypothesis of report.hypotheses) {
+      const card = add(results, 'article', '');
+      add(card, 'p', hypothesis.statement);
+      add(card, 'small', `Supports: ${hypothesis.supporting_ids.join(', ')}`);
+      if (hypothesis.contradicting_ids.length) {
+        add(card, 'p', `Contradicts: ${hypothesis.contradicting_ids.join(', ')}`);
+      }
+    }
+  }
+
+  add(results, 'h3', 'Ranked evidence');
+  if (!report.evidence.length) add(results, 'p', 'No matching evidence.');
+  for (const item of report.evidence) {
+    const card = add(results, 'article', '');
+    add(card, 'strong', `${item.source} · ${item.id}`);
+    add(card, 'p', item.content);
+    add(card, 'small', `${item.service} · ${item.observed_at} · ${item.locator}`);
+  }
+  const raw = add(results, 'details', '');
+  add(raw, 'summary', 'Raw report JSON');
+  add(raw, 'pre', JSON.stringify(report, null, 2));
+}
+
+function showError(heading, message) {
+  results.replaceChildren();
+  add(results, 'h2', heading);
+  add(results, 'p', message);
+}
+
+async function request(path, options) {
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(button => { button.disabled = true; });
+  results.textContent = 'Loading report…';
+  try {
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(issue => `${issue.loc.join('.')}: ${issue.msg}`).join(' · ')
+        : data.detail || response.statusText;
+      showError(`Request failed (${response.status})`, detail);
+      return;
+    }
+    showReport(data);
+  } catch (error) {
+    showError('Request failed', error.message);
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+document.querySelector('#investigate').addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    const body = JSON.parse(document.querySelector('#payload').value);
+    request('/investigations', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    showError('Invalid JSON', error.message);
+  }
+});
+
+document.querySelector('#lookup').addEventListener('submit', event => {
+  event.preventDefault();
+  request('/investigations/' + encodeURIComponent(reportId.value.trim()));
+});
 </script></main></body></html>
