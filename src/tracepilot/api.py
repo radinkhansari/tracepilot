@@ -2,6 +2,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from tracepilot.store import ReportStore
 import logging
 import os
@@ -48,6 +50,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="TracePilot", version="0.1.0", lifespan=lifespan)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError):
+    errors = [
+        {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
 
 class IncidentInput(BaseModel):
     id: str = Field(min_length=1,max_length=128)

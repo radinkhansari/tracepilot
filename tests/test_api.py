@@ -29,6 +29,16 @@ class APITests(unittest.TestCase):
         self.body["evidence"].append(self.body["evidence"][0])
         self.assertEqual(self.client.post("/investigations",json=self.body).status_code,422)
 
+    def test_invalid_evidence_returns_field_errors_without_echoing_input(self):
+        secret = "sensitive content from an incident"
+        self.body["evidence"][0]["source"] = secret
+        response = self.client.post("/investigations", json=self.body)
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn(secret, response.text)
+        error = response.json()["detail"][0]
+        self.assertEqual(error["loc"], ["body", "evidence", 0, "source"])
+        self.assertEqual(set(error), {"loc", "msg", "type"})
+
     def test_report_round_trip(self):
         report=self.client.post("/investigations",json=self.body).json()
         self.assertEqual(self.client.get("/investigations/"+report["report_id"]).json(),report)
