@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from tracepilot.store import ReportStore
 import logging
 import os
+import sqlite3
 from pydantic import BaseModel, Field, AwareDatetime
 from dataclasses import asdict
 from time import perf_counter
@@ -84,6 +85,16 @@ def get_store():
 @app.get("/health")
 def health():
     return {"status":"ok"}
+
+@app.get("/ready")
+def readiness():
+    try:
+        get_store()
+    except sqlite3.Error as exc:
+        logger.warning("report storage unavailable: error_type=%s", type(exc).__name__)
+        raise HTTPException(503, detail="Report storage unavailable") from exc
+    return {"status": "ready"}
+
 
 @app.post("/investigations")
 def investigation(

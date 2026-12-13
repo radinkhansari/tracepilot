@@ -21,6 +21,22 @@ class APITests(unittest.TestCase):
         self.body=json.loads((Path(__file__).parents[1]/"examples/incident.json").read_text())
     def test_health(self):
         self.assertEqual(self.client.get("/health").json(),{"status":"ok"})
+    def test_readiness_checks_sqlite_without_altering_liveness(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "reports.db"
+            with patch.dict("os.environ", {"TRACEPILOT_DB": str(db_path)}):
+                self.assertEqual(self.client.get("/ready").json(), {"status": "ready"})
+                self.assertTrue(db_path.is_file())
+            with patch.dict("os.environ", {"TRACEPILOT_DB": str(Path(directory) / "missing" / "reports.db")}):
+                with self.assertLogs("tracepilot.api", level="WARNING") as logs:
+                    response = self.client.get("/ready")
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json(), {"detail": "Report storage unavailable"})
+                self.assertNotIn(directory, logs.output[0])
+                self.assertEqual(self.client.get("/health").status_code, 200)
+
     def test_investigation(self):
         r=self.client.post("/investigations",json=self.body)
         self.assertEqual(r.status_code,200)

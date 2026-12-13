@@ -20,6 +20,8 @@ Install the free dependencies with `python -m pip install -e '.[api]'`.
 Start `uvicorn tracepilot.api:app --host 127.0.0.1 --port 8000`.
 Open http://127.0.0.1:8000/docs to submit an incident and inspect evidence.
 The service is intended for local development, not public deployment.
+Use `GET /health` to check process liveness and `GET /ready` to check
+whether the server can open and initialize its SQLite report store.
 Successful investigation responses include a `Server-Timing` header for
 ranking, report persistence, and the handler total. The total includes
 configured local inference when called. It excludes request parsing,
