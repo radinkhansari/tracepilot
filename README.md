@@ -50,7 +50,10 @@ Run `PYTHONPATH=src python -m tracepilot.benchmark examples`.
 Reports macro Precision@K, Recall@K, MRR and NDCG for labeled replay JSON
 cases. Run again with the same cutoff and the optional model-directory flags
 to compare keyword and neural rankings on identical labels. These synthetic
-cases measure fixture retrieval quality.
+cases measure fixture retrieval quality. Each report records the retrieval
+backend, fixture SHA-256 digests, and ranked evidence IDs so results can be
+compared against the same input bytes. Record the model revision separately
+when comparing local weights.
 
 ### Add telemetry to a replay
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident

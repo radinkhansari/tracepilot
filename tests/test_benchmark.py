@@ -6,6 +6,13 @@ class BenchmarkTests(unittest.TestCase):
         result=benchmark(Path(__file__).parents[1]/"examples")
         self.assertEqual(result["macro"]["recall_at_k"],1)
         self.assertGreaterEqual(len(result["cases"]),1)
+        self.assertEqual(result["backend"], "keyword")
+        from hashlib import sha256
+
+        cases = Path(__file__).parents[1] / "examples"
+        for case in result["cases"]:
+            self.assertEqual(case["fixture_sha256"], sha256((cases / case["case"]).read_bytes()).hexdigest())
+            self.assertLessEqual(len(case["ranked_ids"]), result["k"])
 
     def test_rejects_unknown_labels(self):
         import json
@@ -29,5 +36,6 @@ class BenchmarkTests(unittest.TestCase):
         rerank = Mock(side_effect=lambda pairs: [0.0 for _ in pairs])
         result = benchmark(Path(__file__).parents[1] / "examples", embed=embed, rerank=rerank)
         self.assertEqual(len(result["cases"]), 4)
+        self.assertEqual(result["backend"], "hybrid_reranked")
         self.assertTrue(embed.called)
         self.assertTrue(rerank.called)

@@ -9,11 +9,14 @@ from tracepilot.collection import collect
 from tracepilot.domain import Evidence, Incident, Source
 from tracepilot.investigation import investigate
 
-def run_case(
-    path, generate=None, *, prometheus=None, query=None, jaeger_path=None,
+def run_case(path, generate=None, **options):
+    return run_replay(json.loads(Path(path).read_bytes()), generate, **options)
+
+
+def run_replay(
+    data, generate=None, *, prometheus=None, query=None, jaeger_path=None,
     github=None, github_repo=None, embed=None, rerank=None, workflow=None,
 ):
-    data=json.loads(Path(path).read_text())
     raw=data["incident"]
     i=Incident(**{**raw,"started_at":datetime.fromisoformat(raw["started_at"])})
     evidence=tuple(Evidence(**{**r,"source":Source(r["source"]),"observed_at":datetime.fromisoformat(r["observed_at"])}) for r in data["evidence"])
