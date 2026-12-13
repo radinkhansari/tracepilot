@@ -66,7 +66,10 @@ Comparison requires the same fixture hashes and cutoff.
 Pass `--prometheus-query 'up'` to read the 30 minutes preceding the incident
 from a local Prometheus server (port 9090 by default). Use a service-specific
 PromQL selector when your server monitors multiple services.
-Pass `--jaeger-export PATH` to include spans from a local Jaeger JSON export.
+Pass `--jaeger-export PATH` to include spans from a local Jaeger JSON export,
+or `--jaeger-trace-id TRACE_ID` to fetch one trace using the
+[Jaeger v3 query API](https://www.jaegertracing.io/docs/latest/architecture/apis/)
+on localhost (port 16686 by default).
 The report includes source error types when an optional input fails.
 Fixture metrics are omitted when extra evidence sources are requested.
 

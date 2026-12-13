@@ -14,7 +14,7 @@ def run_case(path, generate=None, **options):
 
 
 def run_replay(
-    data, generate=None, *, prometheus=None, query=None, jaeger_path=None,
+    data, generate=None, *, prometheus=None, query=None, jaeger_path=None, jaeger=None, trace_id=None,
     github=None, github_repo=None, embed=None, rerank=None, workflow=None,
 ):
     raw=data["incident"]
@@ -28,6 +28,8 @@ def run_replay(
     if jaeger_path is not None:
         from tracepilot.integrations.jaeger import trace_evidence
         sources["jaeger"] = lambda: trace_evidence(json.loads(Path(jaeger_path).read_text()))
+    if jaeger is not None and trace_id is not None:
+        sources["jaeger_live"] = lambda: jaeger.trace(trace_id)
     if github is not None and github_repo is not None:
         owner, repo = github_repo
         sources["github"] = lambda: github.commits(
@@ -88,7 +90,10 @@ def main():
     parser.add_argument("--local-model", help="Already installed Ollama model name")
     parser.add_argument("--prometheus-query", help="PromQL expression for the 30 minutes preceding the incident")
     parser.add_argument("--prometheus-port", type=int, default=9090)
-    parser.add_argument("--jaeger-export", type=Path)
+    trace_input = parser.add_mutually_exclusive_group()
+    trace_input.add_argument("--jaeger-export", type=Path)
+    trace_input.add_argument("--jaeger-trace-id", help="Read a single trace from local Jaeger v3")
+    parser.add_argument("--jaeger-port", type=int, default=16686)
     parser.add_argument("--github-repo", type=repository_name, metavar="OWNER/REPO",
                         help="Read commits in the 24 hours preceding the incident")
     parser.add_argument("--langgraph", action="store_true", help="Use the optional local graph workflow")
@@ -99,6 +104,10 @@ def main():
     if args.prometheus_query:
         from tracepilot.integrations.prometheus import Prometheus
         prometheus = Prometheus(port=args.prometheus_port)
+    jaeger = None
+    if args.jaeger_trace_id:
+        from tracepilot.integrations.jaeger import Jaeger
+        jaeger = Jaeger(port=args.jaeger_port)
     github = None
     if args.github_repo:
         from tracepilot.integrations.github import GitHubAdapter
@@ -119,7 +128,8 @@ def main():
             parser.error("Install the graph extra to use --langgraph")
     result = run_case(
         args.case, generate, prometheus=prometheus, query=args.prometheus_query,
-        jaeger_path=args.jaeger_export, github=github, github_repo=args.github_repo,
+        jaeger_path=args.jaeger_export, jaeger=jaeger, trace_id=args.jaeger_trace_id,
+        github=github, github_repo=args.github_repo,
         workflow=workflow, **retrieval,
     )
     print(json.dumps(result, default=str, indent=2))
