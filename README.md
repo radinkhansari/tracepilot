@@ -81,3 +81,22 @@ For the API and dashboard, install both extras with
 `python -m pip install -e '.[api,graph]'` and start Uvicorn with
 `TRACEPILOT_LANGGRAPH=1`. The server compiles one graph per process.
 Set `TRACEPILOT_OLLAMA_MODEL` separately to enable hypothesis generation.
+
+## Local concurrent API check
+
+In one terminal, start a dedicated server with a fresh database path:
+
+```bash
+TRACEPILOT_DB=/tmp/tracepilot-load.db uvicorn tracepilot.api:app --host 127.0.0.1 --port 8001
+```
+
+In another terminal, run:
+
+```bash
+PYTHONPATH=src python -m tracepilot.loadcheck examples/incident.json --port 8001 --requests 100 --workers 8
+```
+
+Each round trip submits an investigation, verifies the saved report, and
+records latency. The check fails on request errors, mismatched reports, or
+duplicate report IDs. It leaves the submitted reports in the dedicated
+database. Results describe the local machine and selected fixture.
