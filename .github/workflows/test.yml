@@ -13,5 +13,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -e '.[api]'
-      - run: python -m unittest discover -s tests -v
+      - name: Install API dependencies
+        run: python -m pip install -e '.[api]'
+      - name: Test default installation
+        run: python -m unittest discover -s tests -v
+      - name: Install the optional graph
+        run: python -m pip install -e '.[api,graph]'
+      - name: Verify the graph and offline replay
+        run: |
+          python -m unittest discover -s tests -p test_workflow.py -v
+          python -m unittest discover -s tests -p test_api.py -v
+          python -m tracepilot.cli examples/incident.json --langgraph > /dev/null
