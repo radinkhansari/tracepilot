@@ -4,7 +4,7 @@ Evidence-driven incident investigation for software systems.
 TracePilot ranks telemetry, GitHub changes, and operational notes for incident review. An optional local model proposes hypotheses with evidence citations.
 
 ## Status
-The CLI, REST API, and dashboard run locally with optional models and LangGraph. See [architecture](docs/architecture.md) for what each path supports and how reports are stored.
+The CLI, REST API, and dashboard run locally with optional models and LangGraph. See the [local handoff](docs/handoff.md) for setup and verification, and the [architecture](docs/architecture.md) for system boundaries.
 
 ## Local development
 Use Python 3.12 or newer. To run the API and optional graph tests locally:
