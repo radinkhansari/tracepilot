@@ -8,7 +8,11 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(Ollama("local-model",opener=opener)("test"),"{}")
         req=opener.open.call_args.args[0]
         self.assertEqual(req.full_url,"http://127.0.0.1:11434/api/generate")
-        self.assertFalse(json.loads(req.data)["stream"])
+        body = json.loads(req.data)
+        self.assertFalse(body["stream"])
+        hypotheses = body["format"]["properties"]["hypotheses"]
+        self.assertEqual(hypotheses["maxItems"], 3)
+        self.assertIn("supporting_ids", hypotheses["items"]["required"])
 
     def test_cloud_models_are_rejected_before_network_use(self):
         opener = Mock()
