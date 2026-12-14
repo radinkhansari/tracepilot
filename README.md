@@ -1,13 +1,18 @@
 # TracePilot
 Evidence-driven incident investigation for software systems.
 
-TracePilot will correlate telemetry, GitHub changes and operational knowledge to rank root-cause hypotheses, cite evidence and abstain when evidence is insufficient.
+TracePilot ranks telemetry, GitHub changes, and operational notes for incident review. An optional local model proposes hypotheses with evidence citations.
 
 ## Status
-Initial foundation; no production accuracy claims. See [architecture](docs/architecture.md).
+The CLI, REST API, and dashboard run locally with optional models and LangGraph. See [architecture](docs/architecture.md) for what each path supports and how reports are stored.
 
 ## Local development
-Python 3.12+. Run `PYTHONPATH=src python -m unittest discover -s tests -v`.
+Use Python 3.12 or newer. To run the API and optional graph tests locally:
+
+```bash
+python -m pip install -e '.[api,graph]'
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
 
 ## Offline demo
 Run `PYTHONPATH=src python -m tracepilot.cli examples/incident.json`.
@@ -50,10 +55,9 @@ cloud model tags, while the Ollama server setting controls whether the
 daemon can forward requests.
 `PYTHONPATH=src python -m tracepilot.cli examples/incident.json --local-model YOUR_MODEL`.
 Set `TRACEPILOT_OLLAMA_MODEL` before starting Uvicorn to enable hypotheses
-in API and dashboard reports. The application sends a bounded evidence prompt
-only to localhost, never pulls
-a model automatically, and validates cited evidence IDs. Hypotheses remain
-tentative; citation existence does not establish entailment or causality.
+in API and dashboard reports. The application sends a bounded evidence prompt and a JSON schema to
+localhost. It validates the returned citations against the report. Review
+whether the evidence supports each tentative hypothesis before acting.
 
 ## Retrieval evaluation
 Run `PYTHONPATH=src python -m tracepilot.benchmark examples`.
